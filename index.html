@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>餐品抽签助手</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Arial,sans-serif;background:#f6f7fb;color:#182033}
+header{background:linear-gradient(135deg,#7c6cff,#4aa3ff);color:#fff;padding:20px 16px;border-radius:0 0 22px 22px}
+h1{font-size:22px;margin:0 0 6px}
+.sub{font-size:13px;opacity:.9}
+main{padding:14px 14px 90px;max-width:760px;margin:auto}
+.card{background:#fff;border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 6px 20px rgba(20,30,60,.08)}
+h2{font-size:17px;margin:0 0 12px}
+.btn{border:0;border-radius:14px;padding:13px 14px;font-size:15px;font-weight:700;background:#eef1ff;color:#3942a8;flex:1}
+.primary{background:#645bff;color:#fff}
+.green{background:#1fc96b;color:#fff}
+.orange{background:#ff9f2e;color:#fff}
+.red{background:#ffeceb;color:#c43a31}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.result{font-size:18px;line-height:1.8;background:#f5f7ff;border:1px dashed #c9d1ff;border-radius:16px;padding:12px;white-space:pre-wrap}
+textarea{width:100%;border:1px solid #dfe3ef;border-radius:14px;padding:12px;font-size:15px;height:130px}
+.hint,.small{font-size:13px;color:#737b91;line-height:1.5}
+.cat{border:1px solid #edf0f7;border-radius:14px;padding:10px;background:#fbfcff;margin-bottom:10px}
+.cat-title{font-weight:800;margin-bottom:7px}
+.items{font-size:13px;color:#697086;line-height:1.5;max-height:66px;overflow:hidden}
+.tag{display:inline-block;background:#eef1ff;color:#424aaa;border-radius:999px;padding:4px 9px;font-size:12px}
+.foot{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);border-top:1px solid #e8ebf3;padding:10px 14px}
+.foot-inner{max-width:760px;margin:auto;display:flex;gap:10px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>餐品抽签助手</h1>
+<div class="sub">早餐一次抽 3 个；中餐/晚餐每个品类随机抽 1 个。</div>
+</header>
+
+<main>
+<section class="card">
+<h2>一键抽签</h2>
+<div class="row">
+<button class="btn primary" onclick="drawBreakfast()">抽早餐 3 个</button>
+<button class="btn green" onclick="drawMeal()">抽中/晚餐</button>
+</div>
+<p class="hint">中/晚餐会从肉类、海鲜、蔬菜、豆制品蛋类、汤类、家乡菜各抽 1 个。</p>
+</section>
+
+<section class="card">
+<h2>抽签结果</h2>
+<div id="result" class="result">点上面的按钮开始抽～</div>
+<div class="row" style="margin-top:10px">
+<button class="btn" onclick="copyResult()">复制结果</button>
+<button class="btn orange" onclick="shareResult()">分享结果</button>
+</div>
+</section>
+
+<section class="card">
+<h2>自定义抽签</h2>
+<textarea id="custom" placeholder="每行一个选项"></textarea>
+<div class="row" style="margin-top:10px">
+<button class="btn primary" onclick="drawCustom(1)">抽 1 个</button>
+<button class="btn" onclick="drawCustom(3)">抽 3 个</button>
+</div>
+</section>
+
+<section class="card">
+<h2>餐品库</h2>
+<div id="viewBox"></div>
+<div id="editBox" class="hidden"></div>
+<div class="row">
+<button class="btn" onclick="showEdit()">编辑餐品库</button>
+<button class="btn green" onclick="saveData()">保存修改</button>
+<button class="btn red" onclick="resetData()">恢复默认</button>
+</div>
+<p class="small">修改会保存在当前手机浏览器里。</p>
+</section>
+</main>
+
+<div class="foot">
+<div class="foot-inner">
+<button class="btn primary" onclick="drawBreakfast()">早餐</button>
+<button class="btn green" onclick="drawMeal()">中/晚餐</button>
+</div>
+</div>
+
+<script>
+const defaults={
+"早餐":["各种搭配","牛肉月饼","香煎鳕鱼","西红柿鸡蛋面","包子","花卷","馒头","煮小混沌","香煎三文鱼","口蘑虾仁","葱油面","蒸水蛋","西蓝花虾仁","煎芦笋","蒸鳕鱼","山药疙瘩汤","鸡蛋卷","土豆丝卷饼","烤红薯","玉米","彩椒","芝士烤西红柿","酸辣汤面片","鲜肉锅盔","牛肉粉丝汤","贝贝南瓜","炝锅面","蒸饺","煎蛋"],
+"肉类":["红烧肉","红烧排骨","土豆烧排骨","青椒肉丝","鱼香肉丝","宫保鸡丁","可乐鸡翅","香辣鸡翅","番茄牛腩","土豆炖牛肉","回锅肉","胡萝卜炖羊肉","烤羊排","小炒牛肉","白萝卜炒牛肉","锅包肉","水煮肉片","叉烧肉","叉烧排骨","红烧猪蹄","腐竹烧肉","蒜台炒肉","糖醋里脊","烤五花肉","蒸鸡"],
+"鱼虾海鲜类":["清蒸各种鱼","红烧带鱼","酸菜鱼","油焖大虾","爆炒花甲","蒜蓉粉丝扇贝","爆炒鱿鱼","虾仁滑蛋","白灼虾","番茄龙利鱼","烤鱼","姜葱蟹","香煎三文鱼","蒸鳕鱼","香煎鳕鱼"],
+"蔬菜瓜果菌菇类":["青椒土豆丝","酸辣土豆丝","肉沫豆角","香菇青菜","炒金针菇","小炒杏鲍菇","香菇烧豆腐","西兰花炒木耳","小炒木耳","红烧茄子","鱼香茄子","地三鲜","干煸豆角","清炒丝瓜","红烧冬瓜","炒藕片","清炒山药","虎皮青椒","小白菜","时令蔬菜"],
+"豆制品蛋类":["番茄炒蛋","麻婆豆腐","韭菜炒鸡蛋","黄瓜炒蛋","荷包蛋","金钱蛋","虾仁滑蛋","红烧豆腐","家常豆腐","青椒炒豆干","芹菜炒豆干","辣椒炒腐竹","白菜炖豆腐"],
+"汤类":["西红柿鸡蛋汤","冬瓜丸子汤","玉米排骨汤","萝卜排骨汤","鲫鱼豆腐汤","青菜豆腐汤","丝瓜鸡蛋汤","紫菜蛋花汤","菌菇汤","鸡汤","海带排骨汤"],
+"家乡菜":["腊猪蹄","海带腊排骨","炸罐椒","腊肠","小炒腊肉","莴笋腊肉"]
+};
+
+let data=JSON.parse(localStorage.getItem("draw_food_data")||"null")||defaults;
+
+function sample(arr,n){
+  let a=[...arr].filter(Boolean), r=[];
+  while(a.length && r.length<n){
+    let i=Math.floor(Math.random()*a.length);
+    r.push(a.splice(i,1)[0]);
+  }
+  return r;
+}
+
+function show(txt){document.getElementById("result").textContent=txt;}
+
+function drawBreakfast(){
+  show("早餐：\n"+sample(data["早餐"],3).map((x,i)=>`${i+1}. ${x}`).join("\n"));
+}
+
+function drawMeal(){
+  let cats=["肉类","鱼虾海鲜类","蔬菜瓜果菌菇类","豆制品蛋类","汤类","家乡菜"];
+  show("中/晚餐：\n"+cats.map(c=>`${c}：${sample(data[c],1)[0]||"无选项"}`).join("\n"));
+}
+
+function drawCustom(n){
+  let arr=document.getElementById("custom").value.split(/\n|,|，/).map(s=>s.trim()).filter(Boolean);
+  if(!arr.length){show("先输入自定义选项哦～");return;}
+  show("自定义抽签：\n"+sample(arr,n).map((x,i)=>`${i+1}. ${x}`).join("\n"));
+}
+
+async function copyResult(){
+  let t=document.getElementById("result").textContent;
+  try{await navigator.clipboard.writeText(t);alert("已复制");}
+  catch(e){prompt("复制下面内容：",t);}
+}
+
+function shareResult(){
+  let t=document.getElementById("result").textContent;
+  if(navigator.share){navigator.share({title:"餐品抽签结果",text:t});}
+  else{copyResult();}
+}
+
+function renderView(){
+  let box=document.getElementById("viewBox");
+  box.innerHTML="";
+  Object.keys(data).forEach(k=>{
+    box.innerHTML+=`<div class="cat"><div class="cat-title">${k} <span class="tag">${data[k].length} 个</span></div><div class="items">${data[k].join("、")}</div></div>`;
+  });
+}
+
+function showEdit(){
+  let box=document.getElementById("editBox");
+  box.classList.remove("hidden");
+  box.innerHTML="";
+  Object.keys(data).forEach(k=>{
+    box.innerHTML+=`<div class="cat"><div class="cat-title">${k}</div><textarea data-cat="${k}">${data[k].join("\n")}</textarea></div>`;
+  });
+}
+
+function saveData(){
+  document.querySelectorAll("#editBox textarea").forEach(t=>{
+    data[t.dataset.cat]=t.value.split("\n").map(s=>s.trim()).filter(Boolean);
+  });
+  localStorage.setItem("draw_food_data",JSON.stringify(data));
+  renderView();
+  alert("保存好了");
+}
+
+function resetData(){
+  if(confirm("确定恢复默认餐品库？")){
+    data=JSON.parse(JSON.stringify(defaults));
+    localStorage.setItem("draw_food_data",JSON.stringify(data));
+    renderView();
+    showEdit();
+  }
+}
+
+renderView();
+</script>
+</body>
+</html>
